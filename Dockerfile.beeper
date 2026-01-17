@@ -1,0 +1,58 @@
+FROM ubuntu:22.04
+
+# Install dependencies + VNC + noVNC + Node.js for MCP
+RUN apt-get update && apt-get install -y \
+    wget \
+    libfuse2 \
+    libnotify4 \
+    libnss3 \
+    libxss1 \
+    libxtst6 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libgtk-3-0 \
+    libgbm1 \
+    libasound2 \
+    x11vnc \
+    xvfb \
+    fluxbox \
+    x11-utils \
+    firefox \
+    nodejs \
+    npm \
+    && rm -rf /var/lib/apt/lists/*
+
+# Download Beeper AppImage
+RUN wget -O /tmp/Beeper.AppImage \
+    https://api.beeper.com/desktop/download/linux/x64/stable/com.automattic.beeper.desktop
+
+# Make executable
+RUN chmod +x /tmp/Beeper.AppImage
+
+# Download noVNC for web access
+RUN wget -O - https://github.com/novnc/noVNC/archive/refs/tags/v1.4.0.tar.gz | tar xz -C /opt && \
+    mv /opt/noVNC-1.4.0 /opt/noVNC
+
+# Set up VNC password
+RUN mkdir -p ~/.vnc && \
+    echo "password" | x11vnc -storepasswd -f ~/.vnc/passwd && \
+    mkdir -p /run/xvfb
+
+# Environment variables
+ENV DISPLAY=:99
+ENV PATH=/opt/noVNC/utils:${PATH}
+ENV BEEPER_API_PORT=23373
+
+# Expose MCP API port
+EXPOSE 23373 5900 6080
+
+# Start VNC + noVNC + Beeper + MCP API
+CMD bash -c "Xvfb :99 -screen 0 1024x768x24 & \
+    fluxbox & \
+    sleep 3 && \
+    /tmp/Beeper.AppImage & \
+    echo 'Waiting for Beeper to start API...' && \
+    sleep 10 && \
+    x11vnc -display :99 -forever -shared -rfbport 5900 -passwd ~/.vnc/passwd & \
+    cd /opt/noVNC && python3 utils/websockify --web-socket-origin='*' 6080 localhost:5900 & \
+    tail -f /dev/null"
