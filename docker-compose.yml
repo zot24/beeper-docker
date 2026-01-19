@@ -1,0 +1,64 @@
+services:
+  beeper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: beeper-desktop
+    hostname: beeper-desktop
+
+    # Port mappings
+    ports:
+      - "${BEEPER_API_PORT:-23373}:23373"  # Beeper Desktop API (MCP)
+      - "${VNC_PORT:-5900}:5900"            # VNC
+      - "${NOVNC_PORT:-6080}:6080"          # noVNC Web
+
+    # Environment configuration
+    environment:
+      - DISPLAY=:99
+      - VNC_PASSWORD=${VNC_PASSWORD:-changeme}
+      - SCREEN_RESOLUTION=${SCREEN_RESOLUTION:-1920x1080x24}
+      - VNC_PORT=5900
+      - NOVNC_PORT=6080
+      - BEEPER_API_PORT=23373
+
+    # Data persistence
+    volumes:
+      - beeper-data:/root/.config/Beeper
+      - beeper-logs:/var/log/supervisor
+
+    # Resource limits
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 4G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+
+    # Shared memory for browser/GUI apps
+    shm_size: '512mb'
+
+    # Security options for AppImage/FUSE
+    security_opt:
+      - seccomp:unconfined
+    cap_add:
+      - SYS_ADMIN
+    devices:
+      - /dev/fuse:/dev/fuse
+
+    # Restart policy
+    restart: unless-stopped
+
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  beeper-data:
+    name: beeper-data
+  beeper-logs:
+    name: beeper-logs
